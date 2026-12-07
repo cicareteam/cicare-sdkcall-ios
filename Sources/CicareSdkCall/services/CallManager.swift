@@ -300,27 +300,47 @@ final class CallManager: NSObject, CallServiceDelegate, CXCallObserverDelegate, 
     ) {
         
         if (self.provider == nil) {
+            self.setupCallKit()
+        }
+        
+        guard let provider = self.provider else {
+            let error = NSError(
+                domain: "CallManager",
+                code: -1,
+                userInfo: [NSLocalizedDescriptionKey: "CallKit CXProvider is not initialized"]
+            )
+            completion(.failure(error))
             return
         }
         
         let inUUID = UUID()
-        self.startIncomingCallTimer(for: inUUID)
+        DispatchQueue.main.async {
+            self.startIncomingCallTimer(for: inUUID)
+        }
         self.metaData = metaData
+        
+        let update = CXCallUpdate()
+        update.remoteHandle = CXHandle(type: .generic, value: callerName)
+        update.localizedCallerName = callerName
+        update.hasVideo = false
+        
         if let alertData = metaData["alert_data"] {
-            
-            let update = CXCallUpdate()
-            update.remoteHandle = CXHandle(type: .generic, value: callerName)
-            update.localizedCallerName = callerName
-            update.hasVideo = false
             if (self.currentCall != nil && self.isInCall) {
-                self.extractServerData(callerId: callerId, alertData: alertData) { result in
-                    switch result {
-                    case .success(let data):
-                        SocketSignaling.shared.sendBusyCall(token: data.token)
-                        self.provider?.reportCall(with: inUUID, endedAt: Date(), reason: .unanswered)
-                    case .failure(let error):
-                        print(error)
+                self.provider?.reportNewIncomingCall(with: inUUID, update: update) { error in
+                    if let error = error {
+                        completion(.failure(error))
+                        return
                     }
+                    self.provider?.reportCall(with: inUUID, endedAt: Date(), reason: .unanswered)
+                    self.extractServerData(callerId: callerId, alertData: alertData) { result in
+                        switch result {
+                        case .success(let data):
+                            SocketSignaling.shared.sendBusyCall(token: data.token)
+                        case .failure(let error):
+                            print(error)
+                        }
+                    }
+                    completion(.success(()))
                 }
             } else {
                 self.provider?.reportNewIncomingCall(with: inUUID, update: update) { error in
@@ -365,6 +385,16 @@ final class CallManager: NSObject, CallServiceDelegate, CXCallObserverDelegate, 
                         }
                     }
                 }
+            }
+        } else {
+            self.provider?.reportNewIncomingCall(with: inUUID, update: update) { error in
+                self.provider?.reportCall(with: inUUID, endedAt: Date(), reason: .failed)
+                let missingError = error ?? NSError(
+                    domain: "CallManager",
+                    code: -1,
+                    userInfo: [NSLocalizedDescriptionKey: "Missing alert_data"]
+                )
+                completion(.failure(missingError))
             }
         }
     }

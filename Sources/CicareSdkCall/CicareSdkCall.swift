@@ -134,7 +134,8 @@ public class CicareSdkCall: CallEventListener {
         calleeAvatar: String = "",
         checkSum: String,
         metaData: [String: String],
-        onMessageClicked: (() -> Void)? = nil
+        onMessageClicked: (() -> Void)? = nil,
+        completion: ((Result<Void, Error>) -> Void)? = nil
     ) {
         self.metaData["call_name_title"] = callerName
         
@@ -147,8 +148,8 @@ public class CicareSdkCall: CallEventListener {
             avatarUrl: callerAvatar,
             metaData: merged,
             onMessageClicked: onMessageClicked
-        ) {_ in 
-            
+        ) { result in
+            completion?(result)
         }
         //self.showCallScreen(calleeName: callerName, callStatus: CallStatus.incoming.rawValue, avatarUrl: callerAvatar, metaData: merged)
     }
