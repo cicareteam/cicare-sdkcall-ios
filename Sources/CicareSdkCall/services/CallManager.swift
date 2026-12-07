@@ -326,12 +326,12 @@ final class CallManager: NSObject, CallServiceDelegate, CXCallObserverDelegate, 
         
         if let alertData = metaData["alert_data"] {
             if (self.currentCall != nil && self.isInCall) {
-                self.provider?.reportNewIncomingCall(with: inUUID, update: update) { error in
+                provider.reportNewIncomingCall(with: inUUID, update: update) { error in
                     if let error = error {
                         completion(.failure(error))
                         return
                     }
-                    self.provider?.reportCall(with: inUUID, endedAt: Date(), reason: .unanswered)
+                    provider.reportCall(with: inUUID, endedAt: Date(), reason: .declinedElsewhere)
                     self.extractServerData(callerId: callerId, alertData: alertData) { result in
                         switch result {
                         case .success(let data):
@@ -984,7 +984,7 @@ func decrypt(cipher: String, encryptionKey: String) -> String? {
         let decryptedData = buffer.prefix(numBytesDecrypted)
         return String(data: decryptedData, encoding: .utf8)
     } else {
-        print("❌ Dekripsi gagal dengan status \(cryptStatus)")
+        print(" Dekripsi gagal dengan status \(cryptStatus)")
         return nil
     }
 }
